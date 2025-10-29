@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Register - BeeWell</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo">
+      <!-- inline SVG logo -->
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#ffd54f"/><stop offset="1" stop-color="#ff6b6b"/></linearGradient><linearGradient id="g2" x1="0" x2="1"><stop offset="0" stop-color="#46f3c3"/><stop offset="1" stop-color="#00c2a3"/></linearGradient></defs><g transform="translate(10,10)"><ellipse cx="35" cy="35" rx="18" ry="12" fill="url(#g1)"/><ellipse cx="35" cy="35" rx="10" ry="8" fill="#121416" opacity="0.9"/><ellipse cx="22" cy="20" rx="14" ry="8" fill="url(#g2)" opacity="0.95" transform="rotate(-20 22 20)"/><ellipse cx="48" cy="20" rx="14" ry="8" fill="url(#g2)" opacity="0.95" transform="rotate(20 48 20)"/></g><g transform="translate(70,48)"><text x="0" y="0" font-family="Segoe UI, Roboto, Arial" font-size="22" font-weight="700" fill="white">Bee</text><text x="36" y="0" font-family="Segoe UI, Roboto, Arial" font-size="22" font-weight="700" fill="url(#g2)">Well</text></g></svg>
+    </div>
+    <div class="brand">BeeWell</div>
+  </div>
+
+  <div class="card" style="max-width:560px;margin:auto">
+    <h2>Create account</h2>
+    <div class="form-row">
+      <input id="name" class="input" placeholder="Full name" />
+      <input id="email" class="input" placeholder="Email" type="email" />
+      <input id="password" class="input" placeholder="Password" type="password" />
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button id="btnRegister" class="btn">Register</button>
+      <button id="btnToLogin" class="btn secondary">Already have account</button>
+    </div>
+    <p class="small" style="margin-top:8px">Demo stores credentials locally in your browser (localStorage).</p>
+  </div>
+  <div class="footer">Demo only — no backend. Use locally for presentation.</div>
+</div>
+
+<script>
+document.getElementById('btnRegister').addEventListener('click', ()=>{
+  const name = document.getElementById('name').value.trim();
+  const email = document.getElementById('email').value.trim().toLowerCase();
+  const pwd  = document.getElementById('password').value;
+  if(!name||!email||!pwd){ alert('Please fill all fields'); return; }
+  const users = JSON.parse(localStorage.getItem('beewell_users')||'{}');
+  if(users[email]){ alert('Email already registered'); return; }
+  users[email] = {name:name, password:pwd};
+  localStorage.setItem('beewell_users', JSON.stringify(users));
+  alert('Registered. Please login.');
+  window.location.href = 'login.html';
+});
+document.getElementById('btnToLogin').addEventListener('click', ()=> window.location.href='login.html');
+</script>
+</body>
+</html>

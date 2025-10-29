@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard - BeeWell</title>
+<link rel="stylesheet" href="style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo"><svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="g1" x1="0" x2="1">
+      <stop offset="0" stop-color="#ffd54f"/>
+      <stop offset="1" stop-color="#ff6b6b"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0" x2="1">
+      <stop offset="0" stop-color="#46f3c3"/>
+      <stop offset="1" stop-color="#00c2a3"/>
+    </linearGradient>
+    <filter id="f" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <g transform="translate(10,10)" filter="url(#f)">
+    <ellipse cx="35" cy="35" rx="18" ry="12" fill="url(#g1)"/>
+    <ellipse cx="35" cy="35" rx="10" ry="8" fill="#1b2b2a" opacity="0.9"/>
+    <ellipse cx="22" cy="20" rx="14" ry="8" fill="url(#g2)" opacity="0.95" transform="rotate(-20 22 20)"/>
+    <ellipse cx="48" cy="20" rx="14" ry="8" fill="url(#g2)" opacity="0.95" transform="rotate(20 48 20)"/>
+    <rect x="26" y="27" width="18" height="4" rx="2" fill="#0b0f12"/>
+    <rect x="26" y="33" width="18" height="4" rx="2" fill="#0b0f12"/>
+    <path d="M30 18 Q28 12 24 10" stroke="#ffd54f" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M40 18 Q42 12 46 10" stroke="#ffd54f" stroke-width="2" fill="none" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(70,48)">
+    <text x="0" y="0" font-family="Segoe UI, Roboto, Arial" font-size="22" font-weight="700" fill="white">Bee</text>
+    <text x="36" y="0" font-family="Segoe UI, Roboto, Arial" font-size="22" font-weight="700" fill="url(#g2)">Well</text>
+  </g>
+</svg></div>
+    <div class="brand">BeeWell</div>
+    <div class="logout"><button id="btnLogout" class="btn secondary">Logout</button></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel card">
+      <div id="alertBanner" class="banner">⚠ Wax Moth Activity Detected — Check hive & trap!</div>
+      <h3>Live Hive Sensor Values</h3>
+      <div class="kv"><div class="label">Hive</div><div id="kvHive" class="value">—</div></div>
+      <div class="kv"><div class="label">Temperature (°C)</div><div id="kvTemp" class="value">—</div></div>
+      <div class="kv"><div class="label">Humidity (%)</div><div id="kvHum" class="value">—</div></div>
+      <div class="kv"><div class="label">CO₂ (ppm)</div><div id="kvCO2" class="value">—</div></div>
+      <div class="kv"><div class="label">Sound level (dB)</div><div id="kvSound" class="value">—</div></div>
+      <div style="margin-top:12px" class="small">Auto-updating every 5 seconds | Alerts trigger popup + sound</div>
+    </div>
+
+    <div class="panel card">
+      <h4>Alert History</h4>
+      <ul id="log" class="log-list"></ul>
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button id="btnClearLog" class="btn secondary">Clear Log</button>
+        <button id="btnSimNow" class="btn">Simulate Alert</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">Logged in as <span id="userName">—</span></div>
+</div>
+
+<div id="modal" class="modal"><div class="box"><h3 id="modalTitle">Alert</h3><p id="modalText">Something happened</p><div style="text-align:right;margin-top:12px"><button id="modalClose" class="btn">Close</button></div></div></div>
+
+<script>
+const session = JSON.parse(localStorage.getItem('beewell_session')||'null');
+if(!session){ window.location.href='login.html'; }
+document.getElementById('userName').textContent = session?.name || session?.email || 'User';
+
+const kvHive = document.getElementById('kvHive');
+const kvTemp = document.getElementById('kvTemp');
+const kvHum = document.getElementById('kvHum');
+const kvCO2 = document.getElementById('kvCO2');
+const kvSound = document.getElementById('kvSound');
+const alertBanner = document.getElementById('alertBanner');
+const logEl = document.getElementById('log');
+const btnClearLog = document.getElementById('btnClearLog');
+const btnSimNow = document.getElementById('btnSimNow');
+const btnLogout = document.getElementById('btnLogout');
+const modal = document.getElementById('modal');
+const modalTitle = document.getElementById('modalTitle');
+const modalText = document.getElementById('modalText');
+const modalClose = document.getElementById('modalClose');
+
+function playPing(){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type='sine'; o.frequency.value = 1000; g.gain.value = 0.02;
+    o.connect(g); g.connect(ctx.destination); o.start();
+    o.stop(ctx.currentTime + 0.12);
+  }catch(e){ console.warn('audio blocked', e); }
+}
+
+function pushLog(text){
+  const arr = JSON.parse(localStorage.getItem('beewell_logs')||'[]');
+  arr.unshift({t: Date.now(), msg:text}); localStorage.setItem('beewell_logs', JSON.stringify(arr)); renderLogs();
+}
+function renderLogs(){
+  const arr = JSON.parse(localStorage.getItem('beewell_logs')||'[]');
+  logEl.innerHTML = ''; if(arr.length===0){ logEl.innerHTML = '<li class="small muted">No alerts yet.</li>'; return; }
+  arr.forEach(it=>{ const li=document.createElement('li'); li.className='log-item'; li.innerHTML=`<div style="font-weight:700">${new Date(it.t).toLocaleString()}</div><div style="margin-top:6px">${it.msg}</div>`; logEl.appendChild(li); });
+}
+
+function generateReading(){
+  const hive = 1;
+  const temp = +(30 + Math.random()*8).toFixed(1);
+  const hum = +(45 + Math.random()*30).toFixed(1);
+  const co2 = Math.floor(350 + Math.random()*500);
+  const sound = +(30 + Math.random()*35).toFixed(1);
+  return {hive,temp,hum,co2,sound,ts:Date.now()};
+}
+
+function checkForWaxMoth(reading){
+  if((reading.sound>55 && reading.co2>600) || Math.random() < 0.03) return true;
+  return false;
+}
+
+function updateUI(reading){ kvHive.textContent = reading.hive; kvTemp.textContent = reading.temp; kvHum.textContent = reading.hum; kvCO2.textContent = reading.co2; kvSound.textContent = reading.sound; }
+
+function triggerAlert(reason){
+  alertBanner.style.display = 'block'; modalTitle.textContent = 'Wax Moth Activity Detected'; modalText.textContent = reason; modal.classList.add('show'); playPing(); pushLog(reason);
+}
+function clearAlert(){ alertBanner.style.display = 'none'; modal.classList.remove('show'); }
+
+modalClose.addEventListener('click', ()=>{ clearAlert(); });
+btnClearLog.addEventListener('click', ()=>{ localStorage.removeItem('beewell_logs'); renderLogs(); });
+btnSimNow.addEventListener('click', ()=>{ const r=generateReading(); updateUI(r); triggerAlert('Manual simulation: Wax moth activity simulated.'); });
+btnLogout.addEventListener('click', ()=>{ localStorage.removeItem('beewell_session'); window.location.href='login.html'; });
+
+renderLogs();
+(function loop(){ const read=generateReading(); updateUI(read); const wax=checkForWaxMoth(read); if(wax){ triggerAlert('Auto-detected: Unusual hive acoustic/CO2 pattern — possible wax moth activity.'); } setTimeout(loop, 5000); })();
+</script>
+</body></html>

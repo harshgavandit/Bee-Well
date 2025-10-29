@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dashboard - BeeWell</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo">
+      <!-- same SVG logo -->
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#ffd54f"/><stop offset="1" stop-color="#ff6b6b"/></linearGradient><linearGradient id="g2" x1="0" x2="1"><stop offset="0" stop-color="#46f3c3"/><stop offset="1" stop-color="#00c2a3"/></linearGradient></defs><g transform="translate(10,10)"><ellipse cx="35" cy="35" rx="18" ry="12" fill="url(#g1)"/><ellipse cx="35" cy="35" rx="10" ry="8" fill="#121416" opacity="0.9"/><ellipse cx="22" cy="20" rx="14" ry="8" fill="url(#g2)" opacity="0.95" transform="rotate(-20 22 20)"/><ellipse cx="48" cy="20" rx="14" ry="8" fill="url(#g2)" opacity="0.95" transform="rotate(20 48 20)"/></g><g transform="translate(70,48)"><text x="0" y="0" font-family="Segoe UI, Roboto, Arial" font-size="22" font-weight="700" fill="white">Bee</text><text x="36" y="0" font-family="Segoe UI, Roboto, Arial" font-size="22" font-weight="700" fill="url(#g2)">Well</text></g></svg>
+    </div>
+    <div class="brand">BeeWell</div>
+    <div class="topright">
+      <button id="btnSettings" class="btn secondary">⚙ Settings</button>
+      <button id="btnExport" class="btn secondary">📄 Export CSV</button>
+      <button id="btnLogout" class="btn secondary">Logout</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel card">
+      <div id="alertBanner" class="banner">⚠ Wax Moth Activity Detected — Check hive & trap!</div>
+      <h3>Live Hive Sensor Values</h3>
+      <div class="kv"><div class="label">Hive</div><div id="kvHive" class="value">—</div></div>
+      <div class="kv"><div class="label">Temperature (°C)</div><div id="kvTemp" class="value">—</div></div>
+      <div class="kv"><div class="label">Humidity (%)</div><div id="kvHum" class="value">—</div></div>
+      <div class="kv"><div class="label">CO₂ (ppm)</div><div id="kvCO2" class="value">—</div></div>
+      <div class="kv"><div class="label">Motion</div><div id="kvMotion" class="value">—</div></div>
+      <div style="margin-top:12px" class="small">Auto-updating every 2 minutes | Alerts: visual + short ping</div>
+
+      <canvas id="tempChart" style="margin-top:14px" height="160"></canvas>
+      <canvas id="humChart" style="margin-top:14px" height="160"></canvas>
+    </div>
+
+    <div class="panel card">
+      <h4>AI Insight</h4>
+      <div id="insight" class="small">Initializing insights...</div>
+
+      <h4 style="margin-top:12px">Notification Feed</h4>
+      <ul id="feed" class="log-list"></ul>
+
+      <h4 style="margin-top:12px">Alert History</h4>
+      <ul id="log" class="log-list"></ul>
+
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button id="btnClearLog" class="btn secondary">Clear Log</button>
+        <button id="btnSimNow" class="btn">Simulate Alert</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:18px" class="card">
+    <h4>Weekly Summary</h4>
+    <canvas id="weeklyChart" height="100"></canvas>
+  </div>
+
+  <div class="footer">Logged in as <span id="userName">—</span></div>
+</div>
+
+<div class="bee-corner" id="beeCorner" aria-hidden="true">
+  <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="50" cy="50" r="40" fill="rgba(70,243,195,0.06)"/>
+    <g id="bee" transform="translate(20,30)">
+      <ellipse cx="20" cy="20" rx="12" ry="8" fill="#ffd54f"/>
+      <ellipse cx="20" cy="20" rx="6" ry="4" fill="#0b0f12" opacity="0.95"/>
+      <ellipse cx="10" cy="10" rx="8" ry="5" fill="#46f3c3" opacity="0.85"/>
+      <ellipse cx="30" cy="10" rx="8" ry="5" fill="#46f3c3" opacity="0.85"/>
+    </g>
+  </svg>
+</div>
+
+<div id="modal" class="modal">
+  <div class="box">
+    <h3>Settings</h3>
+    <div class="range-row"><label class="small">Temperature Threshold (°C)</label><input id="rTemp" type="range" min="25" max="45" value="35"><div class="val" id="vTemp">35</div></div>
+    <div class="range-row"><label class="small">Humidity Threshold (%)</label><input id="rHum" type="range" min="20" max="80" value="60"><div class="val" id="vHum">60</div></div>
+    <div class="range-row"><label class="small">Motion Sensitivity</label><input id="rMotion" type="range" min="0" max="10" value="5"><div class="val" id="vMotion">5</div></div>
+    <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+      <button id="btnSave" class="btn">Save Settings</button>
+      <button id="btnClose" class="btn secondary">Close</button>
+    </div>
+    <p class="small" style="margin-top:8px">Settings stored locally and applied in real-time.</p>
+  </div>
+</div>
+
+<script>
+/* Core dashboard logic (simulation every 2 minutes, notification feed 2-3 min, Chart.js charts, CSV export) */
+
+/* session check */
+const session = JSON.parse(localStorage.getItem('beewell_session')||'null');
+if(!session){ window.location.href='login.html'; }
+document.getElementById('userName').textContent = session?.name || session?.email || 'User';
+
+/* UI refs */
+const kvHive = document.getElementById('kvHive'), kvTemp = document.getElementById('kvTemp'), kvHum = document.getElementById('kvHum');
+const kvCO2 = document.getElementById('kvCO2'), kvMotion = document.getElementById('kvMotion');
+const alertBanner = document.getElementById('alertBanner'), logEl = document.getElementById('log'), feedEl = document.getElementById('feed');
+const btnClearLog = document.getElementById('btnClearLog'), btnSimNow = document.getElementById('btnSimNow');
+const btnLogout = document.getElementById('btnLogout'), btnSettings = document.getElementById('btnSettings');
+const modal = document.getElementById('modal'), btnClose = document.getElementById('btnClose'), btnSave = document.getElementById('btnSave');
+const rTemp = document.getElementById('rTemp'), rHum = document.getElementById('rHum'), rMotion = document.getElementById('rMotion');
+const vTemp = document.getElementById('vTemp'), vHum = document.getElementById('vHum'), vMotion = document.getElementById('vMotion');
+const btnExport = document.getElementById('btnExport'), insightEl = document.getElementById('insight');
+
+/* charts */
+let tempChart = new Chart(document.getElementById('tempChart').getContext('2d'), {
+  type:'line', data:{labels:[], datasets:[{label:'Temperature (°C)', data:[], borderColor:'#ffb86b', backgroundColor:'rgba(255,184,107,0.08)', tension:0.3, pointRadius:3}]}, options:{responsive:true, scales:{x:{display:false}}}
+});
+let humChart = new Chart(document.getElementById('humChart').getContext('2d'), {
+  type:'line', data:{labels:[], datasets:[{label:'Humidity (%)', data:[], borderColor:'#46f3c3', backgroundColor:'rgba(70,243,195,0.06)', tension:0.3, pointRadius:3}]}, options:{responsive:true, scales:{x:{display:false}}}
+});
+let weeklyChart = new Chart(document.getElementById('weeklyChart').getContext('2d'), {
+  type:'bar', data:{labels:['Temp Avg','Hum Avg','Alerts'], datasets:[{label:'Weekly Summary', data:[0,0,0], backgroundColor:['#ffb86b','#46f3c3','#ff6b6b']}]}, options:{responsive:true}
+});
+
+/* settings load/save */
+function loadSettings(){
+  const s = JSON.parse(localStorage.getItem('beewell_settings')||'{}');
+  rTemp.value = s.temp || 35; rHum.value = s.hum || 60; rMotion.value = s.motion || 5;
+  vTemp.textContent = rTemp.value; vHum.textContent = rHum.value; vMotion.textContent = rMotion.value;
+}
+function saveSettings(){
+  localStorage.setItem('beewell_settings', JSON.stringify({temp:Number(rTemp.value), hum:Number(rHum.value), motion:Number(rMotion.value)}));
+  alert('Settings saved');
+  modal.classList.remove('show');
+}
+rTemp.addEventListener('input', ()=> vTemp.textContent = rTemp.value);
+rHum.addEventListener('input', ()=> vHum.textContent = rHum.value);
+rMotion.addEventListener('input', ()=> vMotion.textContent = rMotion.value);
+btnSave.addEventListener('click', saveSettings);
+btnClose.addEventListener('click', ()=> modal.classList.remove('show'));
+btnSettings.addEventListener('click', ()=>{ loadSettings(); modal.classList.add('show'); });
+btnLogout.addEventListener('click', ()=>{ localStorage.removeItem('beewell_session'); window.location.href='login.html'; });
+
+/* logs & feed helpers */
+function pushLog(obj){
+  const arr = JSON.parse(localStorage.getItem('beewell_logs')||'[]');
+  arr.unshift(obj);
+  localStorage.setItem('beewell_logs', JSON.stringify(arr.slice(0,1000)));
+  renderLogs(); updateWeeklySummary();
+}
+function renderLogs(){
+  const arr = JSON.parse(localStorage.getItem('beewell_logs')||'[]');
+  logEl.innerHTML = '';
+  if(arr.length===0){ logEl.innerHTML = '<li class="small muted">No alerts yet.</li>'; return; }
+  arr.forEach(it=>{
+    const li = document.createElement('li'); li.className='log-item';
+    li.innerHTML = '<div style="font-weight:700">' + new Date(it.t).toLocaleString() + '</div><div style="margin-top:6px">' + it.msg + '</div>';
+    logEl.appendChild(li);
+  });
+}
+function pushFeed(text){
+  const f = JSON.parse(localStorage.getItem('beewell_feed')||'[]');
+  f.unshift({t:Date.now(), text:text});
+  localStorage.setItem('beewell_feed', JSON.stringify(f.slice(0,200)));
+  renderFeed();
+}
+function renderFeed(){
+  const f = JSON.parse(localStorage.getItem('beewell_feed')||'[]');
+  feedEl.innerHTML = '';
+  if(f.length===0){ feedEl.innerHTML = '<li class="small muted">No notifications yet.</li>'; return; }
+  f.forEach(it=>{
+    const li = document.createElement('li'); li.className='log-item';
+    li.innerHTML = '<div style="font-weight:700">' + new Date(it.t).toLocaleString() + '</div><div style="margin-top:6px">' + it.text + '</div>';
+    feedEl.appendChild(li);
+  });
+}
+
+/* export CSV */
+btnExport.addEventListener('click', ()=>{
+  const arr = JSON.parse(localStorage.getItem('beewell_logs')||'[]');
+  if(arr.length===0){ alert('No logs to export'); return; }
+  let csv = 'timestamp,message,temperature,humidity,co2,sound\n';
+  arr.slice().reverse().forEach(it=>{
+    csv += new Date(it.t).toISOString() + ',"' + (it.msg||'').replace(/"/g,'""') + '",' + (it.temp||'') + ',' + (it.hum||'') + ',' + (it.co2||'') + ',' + (it.sound||'') + '\n';
+  });
+  const blob = new Blob([csv], {type:'text/csv'}); const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'beewell_logs.csv'; a.click(); URL.revokeObjectURL(url);
+});
+
+/* audio ping */
+function playPing(){
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type='sine'; o.frequency.value = 950; g.gain.value = 0.02;
+    o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.12);
+  }catch(e){ console.warn('audio error', e); }
+}
+
+/* simulation model (diurnal + noise), advances by 2 minutes each loop */
+let simTime = Date.now();
+function simulateReading(){
+  const minutes = Math.floor((simTime/60000)%1440);
+  const temp = +(30 + 5*Math.sin((2*Math.PI/1440)*minutes) + (Math.random()*1.6 - 0.8)).toFixed(1);
+  const hum  = +(55 - 6*Math.sin((2*Math.PI/1440)*minutes) + (Math.random()*3 - 1.5)).toFixed(1);
+  const co2  = Math.floor(380 + 200*Math.abs(Math.sin((2*Math.PI/720)*minutes)) + Math.random()*40);
+  const sound= +(30 + 30*Math.abs(Math.sin((2*Math.PI/180)*minutes)) + (Math.random()*8 - 4)).toFixed(1);
+  simTime += 120000; // advance 2 minutes
+  return {hive:1, temp, hum, co2, sound, t: Date.now()};
+}
+
+function isAlert(reading, settings){
+  const motionDetected = reading.sound > (30 + settings.motion * 2);
+  if((reading.temp >= settings.temp) && motionDetected) return true;
+  if(reading.co2 > 700 && motionDetected) return true;
+  if(Math.random() < 0.02) return true; // occasional random anomaly
+  return false;
+}
+
+/* chart helpers */
+function pushChartData(chart, label, value){
+  chart.data.labels.push(label);
+  chart.data.datasets[0].data.push(value);
+  if(chart.data.labels.length > 30){ chart.data.labels.shift(); chart.data.datasets[0].data.shift(); }
+  chart.update();
+}
+
+/* weekly summary */
+function updateWeeklySummary(){
+  const arr = JSON.parse(localStorage.getItem('beewell_logs')||'[]');
+  if(arr.length === 0){ weeklyChart.data.datasets[0].data = [0,0,0]; weeklyChart.update(); return; }
+  let sumT=0, sumH=0, cnt=0;
+  arr.forEach(it=>{ if(it.temp){ sumT += it.temp; sumH += it.hum; cnt++; } });
+  const avgT = cnt ? +(sumT/cnt).toFixed(1) : 0;
+  const avgH = cnt ? +(sumH/cnt).toFixed(1) : 0;
+  weeklyChart.data.datasets[0].data = [avgT, avgH, arr.length];
+  weeklyChart.update();
+}
+
+/* AI insight */
+function generateInsight(){
+  const logs = JSON.parse(localStorage.getItem('beewell_logs')||'[]');
+  let text = 'Hive environment stable.';
+  if(logs.length > 0) text = 'Recent alerts suggest anomalous activity — inspect traps.';
+  insightEl.textContent = text;
+}
+
+/* notification feed every 2-3 minutes */
+function scheduleFeed(){
+  const delay = 120000 + Math.floor(Math.random()*60000); // 2-3 min
+  setTimeout(()=>{
+    const msgs = ['Minor temperature spike observed', 'Unusual hive vibration detected', 'Wax moth movement near entrance', 'CO2 briefly elevated'];
+    const msg = msgs[Math.floor(Math.random()*msgs.length)];
+    pushFeed(msg); playPing();
+    scheduleFeed();
+  }, delay);
+}
+
+/* main loop (every 2 minutes) */
+function mainLoop(){
+  const settings = JSON.parse(localStorage.getItem('beewell_settings')||JSON.stringify({temp:35,hum:60,motion:5}));
+  const reading = simulateReading();
+  kvHive.textContent = reading.hive;
+  kvTemp.textContent = reading.temp;
+  kvHum.textContent = reading.hum;
+  kvCO2.textContent = reading.co2;
+  kvMotion.textContent = reading.sound + ' dB';
+  const label = new Date(reading.t).toLocaleTimeString();
+  pushChartData(tempChart, label, reading.temp);
+  pushChartData(humChart, label, reading.hum);
+  // store reading in logs (keeps history for summary)
+  const logs = JSON.parse(localStorage.getItem('beewell_logs')||'[]');
+  logs.unshift({t:Date.now(), msg:`Reading: T=${reading.temp}C H=${reading.hum}%`, temp:reading.temp, hum:reading.hum, co2:reading.co2, sound:reading.sound});
+  localStorage.setItem('beewell_logs', JSON.stringify(logs.slice(0,1000)));
+  renderLogs(); updateWeeklySummary(); generateInsight();
+
+  if(isAlert(reading, settings)){
+    const reason = `Auto-detected: anomalous pattern (T=${reading.temp}C, H=${reading.hum}%, CO2=${reading.co2}, sound=${reading.sound} dB)`;
+    alertBanner.style.display = 'block'; playPing();
+    pushFeed(reason); pushLog({t:Date.now(), msg:reason, temp:reading.temp, hum:reading.hum, co2:reading.co2, sound:reading.sound});
+    document.getElementById('bee').style.transform='translate(22px,6px) rotate(-8deg) scale(1.03)';
+    setTimeout(()=> document.getElementById('bee').style.transform='translate(20,30)', 1400);
+    setTimeout(()=> alertBanner.style.display='none', 8000);
+  }
+  setTimeout(mainLoop, 120000); // repeat after 2 minutes
+}
+
+/* manual simulation */
+function triggerManual(){
+  const r = simulateReading();
+  pushFeed('Manual simulation: Wax moth activity simulated.');
+  pushLog({t:Date.now(), msg:'Manual simulation: Wax moth activity simulated.', temp:r.temp, hum:r.hum, co2:r.co2, sound:r.sound});
+  alertBanner.style.display = 'block'; playPing();
+  setTimeout(()=> alertBanner.style.display='none', 8000);
+}
+
+document.getElementById('btnSimNow').addEventListener('click', triggerManual);
+document.getElementById('btnClearLog').addEventListener('click', ()=>{ localStorage.removeItem('beewell_logs'); renderLogs(); updateWeeklySummary(); });
+
+/* start */
+renderLogs(); renderFeed(); loadSettings(); updateWeeklySummary(); generateInsight(); scheduleFeed();
+setTimeout(()=> mainLoop(), 1500);
+</script>
+</body>
+</html>
